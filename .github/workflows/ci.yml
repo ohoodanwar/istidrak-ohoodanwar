@@ -1,0 +1,119 @@
+name: Istidrak CI & Container Verification
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Lint and format check with Ruff
+        run: |
+          ruff check app tests
+          ruff format --check app tests
+
+      - name: Type check with mypy
+        run: |
+          mypy --ignore-missing-imports --explicit-package-bases app tests
+
+      - name: Run unit, integration, and behavior tests
+        run: |
+          pytest -v
+
+  package-and-verify-image:
+    needs: quality-and-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        run: |
+          docker build -t istidrak-triage:ci .
+          IMAGE_ID=$(docker inspect --format '{{.Id}}' istidrak-triage:ci)
+          echo "Built Image ID: ${IMAGE_ID}"
+          echo "Commit SHA: ${{ github.sha }}"
+          mkdir -p dist
+          docker save istidrak-triage:ci -o dist/istidrak-triage.tar
+
+      - name: Upload Docker image archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: istidrak-docker-image
+          path: dist/istidrak-triage.tar
+          retention-days: 7
+
+  verify-saved-image:
+    needs: package-and-verify-image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Docker image archive artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: istidrak-docker-image
+          path: dist
+
+      - name: Load saved Docker image without rebuilding
+        run: |
+          docker load -i dist/istidrak-triage.tar
+          IMAGE_ID=$(docker inspect --format '{{.Id}}' istidrak-triage:ci)
+          echo "Loaded Image ID: ${IMAGE_ID}"
+          echo "Commit SHA: ${{ github.sha }}"
+
+      - name: Verify service with threshold 0.70 via Compose
+        run: |
+          export PRIORITY_THRESHOLD=0.70
+          docker compose up -d --no-build
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/ready >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://localhost:8000/ready
+          echo ""
+          curl -sf -X POST http://localhost:8000/v1/predict \
+            -H "Content-Type: application/json" \
+            -d '{"delay_hours": 30.0, "failed_delivery_attempts": 2, "alternative_available": false}'
+          echo ""
+          docker compose down
+
+      - name: Verify same loaded image with threshold 0.50 via Compose
+        run: |
+          export PRIORITY_THRESHOLD=0.50
+          docker compose up -d --no-build
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/ready >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://localhost:8000/ready
+          echo ""
+          curl -sf -X POST http://localhost:8000/v1/predict \
+            -H "Content-Type: application/json" \
+            -d '{"delay_hours": 30.0, "failed_delivery_attempts": 2, "alternative_available": false}'
+          echo ""
+          docker compose down

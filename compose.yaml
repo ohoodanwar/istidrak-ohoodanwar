@@ -1,0 +1,11 @@
+services:
+  triage-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_PATH: ${MODEL_PATH:-/app/model/istidrak_logreg_v1.joblib}
+      MODEL_VERSION: ${MODEL_VERSION:-istidrak-logreg-v1}
+      PRIORITY_THRESHOLD: ${PRIORITY_THRESHOLD:-0.70}
