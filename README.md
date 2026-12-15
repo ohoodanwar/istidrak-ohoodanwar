@@ -16,9 +16,17 @@ The **Istidrak** service exposes a FastAPI endpoint (`POST /v1/predict`) that ev
 
 ## 3. Data and Model
 - **Source & generation:** Synthetic triage dataset generated deterministically (`seed=42`) using only triage-time attributes (`delay_hours` in `[0.0, 168.0]`, `failed_delivery_attempts` integer in `[0, 10]`, and `alternative_available` boolean). No real personal or shipment identifiers are used.
-- Total rows: **600** (`high`: **300**, `normal`: **300**)
+- **Total rows:** `600` (`high`: `300`, `normal`: `300`)
 - **Labeling rule:** Reference training labels (`high` vs. `normal`) are assigned from triage-time urgency rules (`delay_hours >= 48.0`, or `failed_delivery_attempts >= 2` without an alternative, or `delay_hours >= 24.0` with `failed_delivery_attempts >= 1` and no alternative).
-- **Training vs. evaluation & model behavior:** Trained with a stratified train/test split using `StandardScaler` + `LogisticRegression`. Because the dataset is synthetic and linearly modeled in feature space, evaluation metrics on synthetic samples do not guarantee real-world performance; errors are most likely near the decision boundary where delay, attempts, and alternative availability trade off.
+- **Training vs. evaluation & model behavior:** Trained with a stratified train/test split (`test_size=0.2`, `random_state=42`, `stratify=y` -> `120` evaluation rows) using `StandardScaler` + `LogisticRegression`. Because the dataset is synthetic and linearly modeled in feature space, evaluation metrics on synthetic samples reflect synthetic behavior only and do not prove real-world performance; errors occur near non-linear rule boundaries where delay, attempts, and alternative availability trade off.
+- **Confusion Matrix (on the 120-row held-out evaluation split):**
+
+| True \ Predicted | `high` (1) | `normal` (0) |
+| --- | --- | --- |
+| **`high` (1)** | `51` | `9` |
+| **`normal` (0)** | `2` | `58` |
+
+- **Explained Misclassified Case:** Sample `123` had `delay_hours = 60.28`, `failed_delivery_attempts = 1`, and `alternative_available = 1` (`True`). Its true reference label was `high` (`1`) because `delay_hours >= 48.0`, but the linear `LogisticRegression` model predicted `normal` (`0`) because `alternative_available = True` pulls the linear log-odds downward while `failed_delivery_attempts` is only `1`. (Similarly, sample `63` with `delay_hours = 9.64`, `failed_delivery_attempts = 3`, `alternative_available = 0` was true `high` due to `>= 2` failed attempts without an alternative, but predicted `normal` due to low delay hours in a linear boundary.)
 - **Reproducibility:** The model artifact is stored at `model/istidrak_logreg_v1.joblib` and packaged into the container image so runtime startup does not require retraining.
 
 ## 4. Architecture & Settings Flow
