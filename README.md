@@ -75,10 +75,11 @@ TriageResponse {priority, score, model_version, threshold_used} (HTTP 200)
 - Generate the synthetic dataset and train the model artifact (`model/istidrak_logreg_v1.joblib`) using the project's training script/notebook with `seed=42`, separating training and evaluation data before packaging into the Docker image.
 
 ## 7. Final Challenge Evidence & Reviewable Links
+- **Repository:** https://github.com/ohoodanwar/istidrak-ohoodanwar
 - **Pull Request:** https://github.com/ohoodanwar/istidrak-ohoodanwar/pull/1
-- **Merged Commit on `main`:** `816994b`
-- **Successful Actions Run Link:** Open `https://github.com/ohoodanwar/istidrak-ohoodanwar/actions` and select the latest green `Istidrak CI & Container Verification` run on `main` (or paste the direct run URL here).
-- **Final Challenge Evidence Path:** Automated acceptance tests are included in `tests/` (run via `pytest -v`), workflow verification is in `.github/workflows/ci.yml` (`verify-saved-image`), and threshold/runtime details are documented here and in `app/settings.py` (update if you add a dedicated evidence file path).
+- **Latest Verified Actions Run:** `Istidrak CI & Container Verification #7` (`Update README.md`) on `main` for commit `908298c` (status: green / passed; duration: `2m 6s`).
+- **Previous Verified `main` Runs:** `#6` on commit `88ffa4e` (`2m 9s`, passed), `#5` on commit `c862916` (`2m 0s`, passed), and merged PR commit `816994b`.
+- **Final Challenge Evidence Path:** Automated acceptance tests are in `tests/` (run via `pytest -v`), workflow verification is in `.github/workflows/ci.yml` (`verify-saved-image`), and runtime threshold settings are in `app/settings.py`.
 - **Compose Verification Payload:** `{"delay_hours": 30.0, "failed_delivery_attempts": 2, "alternative_available": false}` against `POST /v1/predict` using the loaded `istidrak-triage:ci` image without rebuilding.
 
 | Threshold setting | score | threshold_used | priority | Image ID |
