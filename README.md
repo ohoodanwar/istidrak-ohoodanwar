@@ -75,8 +75,8 @@ TriageResponse {priority, score, model_version, threshold_used} (HTTP 200)
 
 | Threshold setting | score | threshold_used | priority | Image ID |
 | --- | --- | --- | --- | --- |
-| `0.70` | `<copy score from 0.70 log>` | `0.70` | `<copy priority from 0.70 log>` | `<copy Loaded Image ID from log>` |
-| `0.50` | `<copy score from 0.50 log>` | `0.50` | `<copy priority from 0.50 log>` | `<same Loaded Image ID from log>` |
+| `0.70` | `0.718406` | `0.70` | `high` | `sha256:bff56a5378d4a94ffb52c4763aab9f5e2c153325d798441e1fa688955281ca26` |
+| `0.50` | `0.718406` | `0.50` | `high` | `sha256:bff56a5378d4a94ffb52c4763aab9f5e2c153325d798441e1fa688955281ca26` |
 
 **Diagnostic note:** A configuration change that did not reach the application leaves `threshold_used` unchanged (or fails to apply the new environment setting to the running container), whereas a change that did reach the application updates `threshold_used` to the configured threshold while a case's `score` may still stay on the same side of both `0.70` and `0.50` (for instance, when the model's score for a report is already `>= 0.70` or `< 0.50`).
 
