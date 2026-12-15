@@ -44,3 +44,42 @@ app/domain.py (decide_priority(score, threshold) -> "high" if score >= threshold
         v
 TriageResponse {priority, score, model_version, threshold_used} (HTTP 200)
 ```
+## 5. Run, Test, and API Examples
+
+### Local & Compose Execution
+- Install dependencies from `requirements.txt` and run tests/checks:
+  - `pytest -v`
+  - `ruff check app tests && ruff format --check app tests`
+  - `mypy --ignore-missing-imports --explicit-package-bases app tests`
+- Start the service via Docker Compose (`compose.yaml` + `Dockerfile`), verifying readiness (`GET /ready`) and prediction (`POST /v1/predict`).
+
+### Endpoints & Sample Payloads
+- `GET /health`: returns `200` when the API process is up (even if the model is not loaded).
+- `GET /ready`: returns `200` when the model is loaded and ready, or `503` when unavailable.
+- `POST /v1/predict`:
+  - Valid request example:
+    `{"delay_hours": 30.0, "failed_delivery_attempts": 2, "alternative_available": false}`
+    Returns `200` with `{"priority": ..., "score": ..., "model_version": ..., "threshold_used": ...}`.
+  - Invalid input (e.g., fractional `failed_delivery_attempts`): returns `422`.
+  - Model not loaded on a valid request: returns `503` (no silent default classification).
+
+## 6. Retraining & Reproducibility
+- Generate the synthetic dataset and train the model artifact (`model/istidrak_logreg_v1.joblib`) using the project's training script/notebook with `seed=42`, separating training and evaluation data before packaging into the Docker image.
+
+## 7. Final Challenge Evidence & Reviewable Links
+- **Pull Request:** https://github.com/ohoodanwar/istidrak-ohoodanwar/pull/1
+- **Merged Commit on `main`:** `816994b`
+- **Successful Actions Run Link:** Open `https://github.com/ohoodanwar/istidrak-ohoodanwar/actions` and select the latest green `Istidrak CI & Container Verification` run on `main` (or paste the direct run URL here).
+- **Final Challenge Evidence Path:** Automated acceptance tests are included in `tests/` (run via `pytest -v`), workflow verification is in `.github/workflows/ci.yml` (`verify-saved-image`), and threshold/runtime details are documented here and in `app/settings.py` (update if you add a dedicated evidence file path).
+- **Compose Verification Payload:** `{"delay_hours": 30.0, "failed_delivery_attempts": 2, "alternative_available": false}` against `POST /v1/predict` using the loaded `istidrak-triage:ci` image without rebuilding.
+
+| Threshold setting | score | threshold_used | priority | Image ID |
+| --- | --- | --- | --- | --- |
+| `0.70` | `<copy score from 0.70 log>` | `0.70` | `<copy priority from 0.70 log>` | `<copy Loaded Image ID from log>` |
+| `0.50` | `<copy score from 0.50 log>` | `0.50` | `<copy priority from 0.50 log>` | `<same Loaded Image ID from log>` |
+
+**Diagnostic note:** A configuration change that did not reach the application leaves `threshold_used` unchanged (or fails to apply the new environment setting to the running container), whereas a change that did reach the application updates `threshold_used` to the configured threshold while a case's `score` may still stay on the same side of both `0.70` and `0.50` (for instance, when the model's score for a report is already `>= 0.70` or `< 0.50`).
+
+## 8. Originality & AI Assistance
+- This project was implemented for the Istidrak optional challenge using a deterministic synthetic dataset (`seed=42`) with no real personal, contact, address, or shipment data.
+- AI assistance was used during development, debugging, CI/CD verification, and documentation drafting, with all code, tests, and workflow runs reviewed and verified.
